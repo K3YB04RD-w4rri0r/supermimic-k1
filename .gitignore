@@ -218,3 +218,6 @@ __marimo__/
 **/logs/
 **/wandb/*
 **/artifacts/
+
+# Downloaded by scripts/setup.sh
+third_party/booster_assets/

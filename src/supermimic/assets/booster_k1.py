@@ -2,6 +2,8 @@
 # Motor specs and gains: BoosterRobotics/booster_train at 83037fd (Apache-2.0),
 # source/booster_train/booster_train/assets/robots/{booster_k1,actuator}.py.
 # Layout adapted from 66Leslie/booster-mjlab at 3c5b8e1 (k1_constants.py), Apache-2.0, see LICENSE.booster-mjlab in this folder.
+# Copied from humanoid-rl src/humanoid_rl/assets/booster_k1.py at 0f1da67.
+# Changed: added the imu_ang_vel and imu_lin_vel sensors; named the foot collision geoms.
 """Booster K1 constants."""
 
 import math
@@ -16,7 +18,10 @@ from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 # MJCF and assets.
 ##
 
-K1_XML = Path(__file__).resolve().parents[3] / "third_party/booster_assets/robots/K1/K1_22dof.xml"
+K1_XML = (
+  Path(__file__).resolve().parents[3]
+  / "third_party/booster_assets/robots/K1/K1_22dof.xml"
+)
 
 
 def get_spec() -> mujoco.MjSpec:
@@ -25,7 +30,13 @@ def get_spec() -> mujoco.MjSpec:
   spec = mujoco.MjSpec.from_file(str(K1_XML))
 
   # The file is a standalone scene: keep only the robot.
-  for element in (*spec.actuators, *spec.lights, *spec.worldbody.geoms, *spec.materials, *spec.textures):
+  for element in (
+    *spec.actuators,
+    *spec.lights,
+    *spec.worldbody.geoms,
+    *spec.materials,
+    *spec.textures,
+  ):
     spec.delete(element)
   # mjlab sets these from SimulationCfg and warns when an entity overrides them.
   default_option = mujoco.MjSpec().option
@@ -42,7 +53,34 @@ def get_spec() -> mujoco.MjSpec:
       geom.solref = (0.015, 1.0)
 
   _add_head_camera(spec)
+  _add_imu_sensors(spec)
+  _name_foot_geoms(spec)
   return spec
+
+
+def _add_imu_sensors(spec: mujoco.MjSpec) -> None:
+  """Add the sensors mjlab's tracking task reads, under the names it expects."""
+  for name, sensor_type in (
+    ("imu_ang_vel", mujoco.mjtSensor.mjSENS_GYRO),
+    ("imu_lin_vel", mujoco.mjtSensor.mjSENS_VELOCIMETER),
+  ):
+    spec.add_sensor(
+      name=name,
+      type=sensor_type,
+      objtype=mujoco.mjtObj.mjOBJ_SITE,
+      objname="imu",
+    )
+
+
+def _name_foot_geoms(spec: mujoco.MjSpec) -> None:
+  """Name each foot's collision box, so foot_friction can find it."""
+  for side in ("left", "right"):
+    (box,) = (
+      geom
+      for geom in spec.body(f"{side}_ankle_roll_link").geoms
+      if geom.type == mujoco.mjtGeom.mjGEOM_BOX
+    )
+    box.name = f"{side}_foot_collision"
 
 
 ##
@@ -66,7 +104,9 @@ def _add_head_camera(spec: mujoco.MjSpec) -> None:
   """
   link = spec.body(_HEAD_CAMERA_LINK)
   if link is None:
-    raise ValueError(f"{_HEAD_CAMERA_LINK} not in {K1_XML.name}: the head camera has nowhere to go.")
+    raise ValueError(
+      f"{_HEAD_CAMERA_LINK} not in {K1_XML.name}: the head camera has nowhere to go."
+    )
   link.add_camera(
     name=HEAD_CAMERA_NAME,
     quat=(0.0, 1.0, 0.0, 0.0),
@@ -116,7 +156,9 @@ def _actuator(
     effort_limit=motor.effort_limit,
     # Booster's torque-speed curve is flat up to the knee, then linear to zero at velocity_limit.
     # mjlab's is linear from saturation_effort at rest, capped at effort_limit: this puts its corner at the knee.
-    saturation_effort=motor.effort_limit * motor.velocity_limit / max(motor.velocity_limit - knee, 1e-6),
+    saturation_effort=motor.effort_limit
+    * motor.velocity_limit
+    / max(motor.velocity_limit - knee, 1e-6),
     velocity_limit=motor.velocity_limit,
     armature=armature,
     # Command delay of 2-8 physics steps (10-40 ms), sampled once per episode.
@@ -135,7 +177,15 @@ K1_ACTUATORS = (
   _actuator((".*_ankle_pitch_joint",), E4310, 4.0, 1.5, armature_scale=1.4),
   _actuator((".*_ankle_roll_joint",), E4310, 4.0, 1.5, armature_scale=0.4),
   _actuator(
-    (".*_shoulder_pitch_joint", ".*_shoulder_roll_joint", ".*_elbow_pitch_joint", ".*_elbow_yaw_joint"), R14, 10.0, 2.0
+    (
+      ".*_shoulder_pitch_joint",
+      ".*_shoulder_roll_joint",
+      ".*_elbow_pitch_joint",
+      ".*_elbow_yaw_joint",
+    ),
+    R14,
+    10.0,
+    2.0,
   ),
   _actuator((".*head.*",), HT4438, 10.0, 2.0),
 )

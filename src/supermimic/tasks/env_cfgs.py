@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import cast
 
 import mjlab.envs.mdp as mdp
@@ -131,11 +132,19 @@ def _sensor_actor_group() -> ObservationGroupCfg:
   )
 
 
-def gencoord_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-  """Create generalized-coordinate world model environment configuration based on G1 tracking."""
-  cfg = unitree_g1_flat_tracking_env_cfg(play=play)
+def gencoord_env_cfg(
+  play: bool = False,
+  base_env_cfg: Callable[..., ManagerBasedRlEnvCfg] = unitree_g1_flat_tracking_env_cfg,
+  anchor_body_name: str = "pelvis",
+) -> ManagerBasedRlEnvCfg:
+  """Create generalized-coordinate world model environment configuration.
 
-  cfg.commands["motion"].anchor_body_name = "pelvis"
+  ``base_env_cfg`` builds the robot's tracking configuration and
+  ``anchor_body_name`` is that robot's root body. The defaults are the G1's.
+  """
+  cfg = base_env_cfg(play=play)
+
+  cfg.commands["motion"].anchor_body_name = anchor_body_name
 
   cfg.observations["actor"] = _sensor_actor_group()
 

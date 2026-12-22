@@ -21,18 +21,42 @@ git clone git@github.com:HybridRobotics/mjlab_research.git
 cd supermimic
 ```
 
+For the K1, download the robot model and the motion clips, then convert the clips:
+
+```bash
+./scripts/setup.sh
+./scripts/download_motions.sh
+uv run src/supermimic/scripts/convert_k1_motions.py
+```
+
 ## Usage
 
 Available task IDs:
 
 - `SuperMimic-GenCoord-G1` — generalized coordinates representation
 - `SuperMimic-MaxCoord-G1` — maximal coordinates representation
+- `SuperMimic-GenCoord-K1` — generalized coordinates representation, Booster K1
+
+Watch a K1 clip:
+
+```bash
+uv run src/supermimic/scripts/view_k1_motion.py --motion-file data/k1/npz/<CLIP>.npz
+```
 
 Train a world model and policy:
 
 ```bash
 CUDA_VISIBLE_DEVICES=<GPU_ID> uv run src/supermimic/scripts/train.py \
   <TASK_ID> --runner.run_name <description>
+```
+
+Train on the K1 (`--motion-file` also takes several clips, separated by commas):
+
+```bash
+CUDA_VISIBLE_DEVICES=<GPU_ID> uv run src/supermimic/scripts/train.py SuperMimic-GenCoord-K1 \
+  --motion-file data/k1/npz/<CLIP>.npz \
+  --runner.actor-obs proprio --runner.history-length 10 \
+  --runner.max-iterations <N> --runner.run-name <description>
 ```
 
 Play back a trained model:
